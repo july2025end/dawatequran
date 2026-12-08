@@ -88,7 +88,6 @@ export function posterText(p: PosterInput) {
     circleLine: circle,
     ucName: ur ? urduUc(p.ucName) : p.ucName,
     murabbi: murabbi ? (ur ? `مربی: ${murabbi}` : `Led by ${murabbi}`) : "",
-    invite: ur ? "آپ سب کو شرکت کی دعوت ہے" : "Everyone is warmly invited",
     footer: ur ? "دعوتِ قرآن · زون 5، اسلام آباد" : "Dawat-e-Quran · Zone 5, Islamabad",
   };
 }
@@ -388,7 +387,7 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
   const refChip = (k: number, P: Pal): Item | null => {
     if (!t.refLine) return null;
     const font = t.ur ? `600 {s}px ${F.urdu}` : `600 {s}px ${F.body}`;
-    const r = fit(t.refLine, font, (t.ur ? 46 : 40) * k, box.width - 100 * k, 1, 26 * k);
+    const r = fit(t.refLine, font, (t.ur ? 50 : 42) * k, box.width - 100 * k, 1, 26 * k);
     ctx.font = r.f;
     const pw = Math.min(ctx.measureText(r.lines[0] ?? "").width, box.width - 100 * k) + 76 * k, ph = r.h + 24 * k;
     return {
@@ -404,7 +403,7 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
 
   // Date / place / circle: an icon and the value, no labels (as on a printed invitation).
   const panel = (k: number): Item => {
-    const padX = 36 * k, padY = 36 * k, icon = 92 * k, between = 26 * k, rowGap = 38 * k;
+    const padX = 38 * k, padY = 42 * k, icon = 100 * k, between = 28 * k, rowGap = 44 * k;
     const textW = box.width - padX * 2 - icon - between;
     const rows = [
       { icon: "cal", value: t.date, value2: t.time, subs: [] as string[], oneLine: true },
@@ -412,10 +411,10 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
       { icon: "people", value: t.circleLine, value2: "", subs: [t.ucName, t.murabbi].filter(Boolean), oneLine: true },
     ].map((row) => {
       const vf = isArabicScript(row.value) ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`;
-      const value = fit(row.value, vf, (isArabicScript(row.value) ? 54 : 48) * k, textW, row.oneLine ? 1 : 2, (row.oneLine ? 30 : 32) * k);
-      const subs = row.subs.map((x) => ({ x, r: fit(x, isArabicScript(x) ? `{s}px ${F.urdu}` : `500 {s}px ${F.body}`, (isArabicScript(x) ? 40 : 34) * k, textW, 1, 24 * k) }));
+      const value = fit(row.value, vf, (isArabicScript(row.value) ? 58 : 50) * k, textW, row.oneLine ? 1 : 2, (row.oneLine ? 30 : 32) * k);
+      const subs = row.subs.map((x) => ({ x, r: fit(x, isArabicScript(x) ? `{s}px ${F.urdu}` : `500 {s}px ${F.body}`, (isArabicScript(x) ? 42 : 36) * k, textW, 1, 24 * k) }));
       // Time: a second bold line under the date.
-      const value2 = row.value2 ? fit(row.value2, isArabicScript(row.value2) ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (isArabicScript(row.value2) ? 50 : 44) * k, textW, 1, 28 * k) : null;
+      const value2 = row.value2 ? fit(row.value2, isArabicScript(row.value2) ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (isArabicScript(row.value2) ? 54 : 46) * k, textW, 1, 28 * k) : null;
       const h = value.h + (value2 ? value2.h : 0) + subs.reduce((a, b) => a + b.r.h, 0);
       return { ...row, valueR: value, value2R: value2, subsR: subs, textH: h, h: Math.max(h, icon) };
     });
@@ -454,10 +453,10 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
   };
 
   const build = (k: number) => {
-    const titleSize = (t.ur ? 132 : 136) * k;
+    const titleSize = (t.ur ? 140 : 144) * k;
     const P = hero ? heroPal : bodyPal;
     const head = [
-      text(t.topicLabel ? `${t.kicker} · ${t.topicLabel}` : t.kicker, t.ur ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (t.ur ? 52 : 44) * k, P.accent, 1, 30 * k),
+      text(t.topicLabel ? `${t.kicker} · ${t.topicLabel}` : t.kicker, t.ur ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (t.ur ? 56 : 46) * k, P.accent, 1, 30 * k),
       gap(18 * k, 1),
       text(t.title, t.ur ? `700 {s}px ${F.urdu}` : `{s}px ${F.display}`, titleSize, P.title, t.ur ? 2 : 3, titleSize * 0.55, hero ? "rgba(0,0,0,.18)" : "rgba(201,162,74,.55)"),
       t.refLine ? gap(18 * k, 0.5) : null,
@@ -465,10 +464,8 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
     ].filter(Boolean) as Item[];
     const body = [
       panel(k),
-      gap(40 * k, 2),
-      text(t.invite, t.ur ? `700 {s}px ${F.urdu}` : `italic {s}px ${F.display}`, (t.ur ? 66 : 60) * k, T.accent, 2, 36 * k),
     ].filter(Boolean) as Item[];
-    return hero ? { head, body } : { head: [], body: [...head, gap(40 * k, 2), ...body] };
+    return hero ? { head, body } : { head: [], body: [...head, gap(56 * k, 3), ...body] };
   };
 
   // Shrink together until everything fits, then share spare room between the flexible gaps.
