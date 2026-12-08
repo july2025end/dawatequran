@@ -86,32 +86,6 @@ type Text = ReturnType<typeof posterText>;
 
 type Ctx = CanvasRenderingContext2D;
 
-function star8(ctx: Ctx, cx: number, cy: number, r: number, rot = 0) {
-  // Two overlapping squares: points alternate between r and the squares' crossing radius.
-  const inner = r * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8);
-  ctx.beginPath();
-  for (let k = 0; k < 16; k++) {
-    const a = rot + (k * Math.PI) / 8;
-    const rr = k % 2 ? inner : r;
-    ctx.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
-  }
-  ctx.closePath();
-}
-
-function starField(ctx: Ctx, x0: number, y0: number, w: number, h: number, step: number, r: number, stroke: string, lw: number, fill?: string) {
-  ctx.save();
-  ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
-  ctx.strokeStyle = stroke; ctx.lineWidth = lw;
-  for (let y = y0 - step; y < y0 + h + step; y += step)
-    for (let x = x0 - step; x < x0 + w + step; x += step) {
-      const ox = (Math.round((y - y0) / step) % 2) * (step / 2);
-      star8(ctx, x + ox, y, r);
-      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-      ctx.stroke();
-    }
-  ctx.restore();
-}
-
 function pin(ctx: Ctx, x: number, y: number, s: number, color: string) {
   ctx.save(); ctx.fillStyle = color;
   ctx.beginPath();
@@ -161,29 +135,6 @@ function peopleIcon(ctx: Ctx, x: number, y: number, s: number, color: string) {
   ctx.restore();
 }
 
-/** A gold arabesque scroll: two curling stems with leaves. `flip` mirrors it horizontally. */
-function flourish(ctx: Ctx, x: number, y: number, s: number, flip: boolean, color: string) {
-  ctx.save();
-  ctx.translate(x, y); ctx.scale(flip ? -s : s, s);
-  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3 / s; ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(0, 0); ctx.bezierCurveTo(30, -44, 92, -44, 102, -2); ctx.bezierCurveTo(110, 30, 80, 48, 62, 34); ctx.bezierCurveTo(50, 24, 58, 8, 72, 14);
-  ctx.moveTo(0, 0); ctx.bezierCurveTo(-8, 42, 34, 80, 82, 76); ctx.bezierCurveTo(112, 72, 120, 50, 104, 42);
-  ctx.moveTo(0, 0); ctx.bezierCurveTo(-20, -20, -24, -52, -6, -66);
-  ctx.stroke();
-  const leaf = (lx: number, ly: number, rot: number, len = 18) => { ctx.beginPath(); ctx.ellipse(lx, ly, len, len * 0.38, rot, 0, Math.PI * 2); ctx.fill(); };
-  leaf(42, -34, -0.5); leaf(86, -28, 0.6, 14); leaf(18, 50, 0.9); leaf(64, 74, -0.2, 15); leaf(-16, -44, -1.3, 13);
-  for (const [dx, dy] of [[104, 42], [72, 14], [-6, -66]]) { ctx.beginPath(); ctx.arc(dx, dy, 4.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-
-/** Rosette: gold eight-point star with an inset star and a dot. */
-function rosette(ctx: Ctx, x: number, y: number, r: number, gold: string, inner: string) {
-  ctx.fillStyle = gold; star8(ctx, x, y, r); ctx.fill();
-  ctx.fillStyle = inner; star8(ctx, x, y, r * 0.58, Math.PI / 8); ctx.fill();
-  ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(x, y, r * 0.2, 0, Math.PI * 2); ctx.fill();
-}
-
 type ArchKind = "onion" | "pointed" | "round";
 function pagePath(ctx: Ctx, kind: ArchKind, left: number, right: number, apex: number, spring: number, bottom: number) {
   const cx = (left + right) / 2, w = right - left;
@@ -207,42 +158,6 @@ function pagePath(ctx: Ctx, kind: ArchKind, left: number, right: number, apex: n
   }
   ctx.lineTo(right, bottom);
   ctx.closePath();
-}
-
-/** Bismillah plate: a dark cartouche with pointed ends and a double gold rule. */
-function cartouche(ctx: Ctx, cx: number, cy: number, w: number, h: number, fill: string, gold: string) {
-  const hw = w / 2, hh = h / 2, end = 70;
-  const shape = (inset: number) => {
-    const a = hw - inset, b = hh - inset;
-    ctx.beginPath();
-    ctx.moveTo(cx - a + end, cy - b);
-    ctx.lineTo(cx + a - end, cy - b);
-    ctx.bezierCurveTo(cx + a - end * 0.4, cy - b, cx + a - end * 0.4, cy - b * 0.35, cx + a, cy);
-    ctx.bezierCurveTo(cx + a - end * 0.4, cy + b * 0.35, cx + a - end * 0.4, cy + b, cx + a - end, cy + b);
-    ctx.lineTo(cx - a + end, cy + b);
-    ctx.bezierCurveTo(cx - a + end * 0.4, cy + b, cx - a + end * 0.4, cy + b * 0.35, cx - a, cy);
-    ctx.bezierCurveTo(cx - a + end * 0.4, cy - b * 0.35, cx - a + end * 0.4, cy - b, cx - a + end, cy - b);
-    ctx.closePath();
-  };
-  shape(0); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = gold; ctx.lineWidth = 5; ctx.stroke();
-  shape(12); ctx.lineWidth = 1.8; ctx.stroke();
-  for (const sgn of [-1, 1]) {
-    ctx.fillStyle = gold;
-    ctx.save(); ctx.translate(cx + sgn * (hw + 22), cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-10, -10, 20, 20); ctx.restore();
-    flourish(ctx, cx + sgn * (hw - 40), cy - hh - 6, 0.42, sgn < 0, gold);
-  }
-}
-
-function divider(ctx: Ctx, cx: number, y: number, gold: string) {
-  ctx.strokeStyle = gold; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx - 230, y); ctx.lineTo(cx - 46, y); ctx.moveTo(cx + 46, y); ctx.lineTo(cx + 230, y); ctx.stroke();
-  ctx.fillStyle = gold;
-  ctx.save(); ctx.translate(cx, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-11, -11, 22, 22); ctx.restore();
-  for (const sgn of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(cx + sgn * 30, y, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(cx + sgn * 46, y); ctx.bezierCurveTo(cx + sgn * 70, y - 22, cx + sgn * 96, y - 14, cx + sgn * 92, y - 4); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx + sgn * 46, y); ctx.bezierCurveTo(cx + sgn * 70, y + 22, cx + sgn * 96, y + 14, cx + sgn * 92, y + 4); ctx.stroke();
-  }
 }
 
 // ---------- the template family ----------
@@ -273,51 +188,53 @@ const THEMES: Record<TemplateId, Theme> = {
 };
 
 function classic(ctx: Ctx, t: Text, F: Fonts, T: Theme) {
-  const m = 44, bw = 88; // outer margin, border band width
-  const inL = m + bw, inR = W - m - bw, inT = m + bw, inB = H - m - bw;
-  const left = inL + 8, right = inR - 8, apex = m + 40, spring = 540, bottom = inB - 8;
+  const m = 64;
+  const left = m + 40, right = W - m - 40, apex = 120, spring = 560, bottom = H - m - 40;
   const cx = W / 2;
 
-  // Paper, then the patterned border band with gold rules.
-  ctx.fillStyle = T.outer; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = T.band; ctx.fillRect(m, m, W - 2 * m, H - 2 * m);
-  starField(ctx, m, m, W - 2 * m, H - 2 * m, 74, 25, T.bandLine, 2, T.bandStar);
-  ctx.strokeStyle = T.gold; ctx.lineWidth = 4; ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
-  ctx.lineWidth = 1.5; ctx.strokeRect(m - 12, m - 12, W - 2 * m + 24, H - 2 * m + 24);
-  // Spandrels: plain band colour above the arch shoulders, with gold scrolls.
-  ctx.fillStyle = T.band; ctx.fillRect(inL, inT - 30, inR - inL, spring - inT + 30);
-  ctx.strokeStyle = T.gold; ctx.lineWidth = 2.5; ctx.strokeRect(inL, inT - 30, inR - inL, inB - inT + 30);
-  flourish(ctx, inL + 40, inT + 70, 1.05, false, T.gold);
-  flourish(ctx, inR - 40, inT + 70, 1.05, true, T.gold);
-  // Corner and side rosettes.
-  for (const [x, y] of [[m + bw / 2, m + bw / 2], [W - m - bw / 2, m + bw / 2], [m + bw / 2, H - m - bw / 2], [W - m - bw / 2, H - m - bw / 2]]) rosette(ctx, x, y, 40, T.gold, T.band);
-  for (const x of [m + bw / 2, W - m - bw / 2]) rosette(ctx, x, H / 2, 28, T.gold, T.band);
+  // Background: a smooth diagonal gradient with a soft glow behind the arch.
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, T.bandStar); bg.addColorStop(1, T.band);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(cx, 260, 40, cx, 260, 760);
+  glow.addColorStop(0, "rgba(255,255,255,.16)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  // One hairline frame.
+  ctx.strokeStyle = T.gold; ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
+  ctx.strokeRect(m - 24, m - 24, W - 2 * m + 48, H - 2 * m + 48);
+  ctx.globalAlpha = 1;
 
-  // The page itself, under its arch, with a double gold edge.
+  // The page under its arch: soft shadow and one gold edge.
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 50; ctx.shadowOffsetY = 18;
   pagePath(ctx, T.arch, left, right, apex, spring, bottom);
   ctx.fillStyle = T.page; ctx.fill();
-  ctx.strokeStyle = T.gold; ctx.lineWidth = 5; ctx.stroke();
-  pagePath(ctx, T.arch, left + 16, right - 16, apex + 20, spring + 6, bottom - 16);
-  ctx.lineWidth = 1.6; ctx.stroke();
-  // Finial at the apex.
-  ctx.fillStyle = T.gold; ctx.beginPath(); ctx.arc(cx, apex - 14, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  pagePath(ctx, T.arch, left + 14, right - 14, apex + 18, spring + 4, bottom - 14);
+  ctx.strokeStyle = T.gold; ctx.lineWidth = 2; ctx.stroke();
 
-  // Bismillah plate.
-  const plateY = T.arch === "round" ? 370 : 350, plateW = 700, plateH = 140;
-  cartouche(ctx, cx, plateY, plateW, plateH, T.plate, T.gold);
-  let bs = 76;
+  // Bismillah on a simple pill.
+  const plateY = T.arch === "round" ? 380 : 360, plateW = 660, plateH = 124;
+  ctx.beginPath(); ctx.roundRect(cx - plateW / 2, plateY - plateH / 2, plateW, plateH, plateH / 2);
+  const pl = ctx.createLinearGradient(cx - plateW / 2, 0, cx + plateW / 2, 0);
+  pl.addColorStop(0, T.band); pl.addColorStop(0.5, T.bandStar); pl.addColorStop(1, T.band);
+  ctx.fillStyle = pl; ctx.fill();
+  ctx.strokeStyle = T.gold; ctx.lineWidth = 2; ctx.stroke();
+  let bs = 72;
   ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  for (; bs > 44; bs -= 2) { ctx.font = `${bs}px ${F.quran}`; if (ctx.measureText(t.basmala).width < plateW - 190) break; }
+  for (; bs > 44; bs -= 2) { ctx.font = `${bs}px ${F.quran}`; if (ctx.measureText(t.basmala).width < plateW - 120) break; }
   ctx.fillStyle = T.plateText; ctx.fillText(t.basmala, cx, plateY + 4);
 
-  // Footer: ornament and line.
-  const divY = bottom - 118;
-  divider(ctx, cx, divY, T.gold);
+  // Footer: a short gold rule with a dot, then the line.
+  const divY = bottom - 112;
+  ctx.strokeStyle = T.gold; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 140, divY); ctx.lineTo(cx - 18, divY); ctx.moveTo(cx + 18, divY); ctx.lineTo(cx + 140, divY); ctx.stroke();
+  ctx.fillStyle = T.gold; ctx.beginPath(); ctx.arc(cx, divY, 6, 0, Math.PI * 2); ctx.fill();
   ctx.font = t.ur ? `600 40px ${F.urdu}` : `600 32px ${F.body}`;
-  ctx.fillStyle = T.title; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.direction = t.ur ? "rtl" : "ltr";
-  ctx.fillText(t.footer, cx, divY + 60);
+  ctx.fillStyle = T.muted; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.direction = t.ur ? "rtl" : "ltr";
+  ctx.fillText(t.footer, cx, divY + 58);
 
-  content(ctx, t, F, T, { top: plateY + plateH / 2 + 34, bottom: divY - 34, width: right - left - 64 });
+  content(ctx, t, F, T, { top: plateY + plateH / 2 + 36, bottom: divY - 36, width: right - left - 80 });
 }
 
 /** Kicker, title, surah, details panel, invitation: spaced to fill the page, shrunk together if needed. */
