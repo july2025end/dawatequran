@@ -17,7 +17,7 @@ export type PosterInput = {
   location: string;
 };
 
-type Fonts = { display: string; body: string; urdu: string; arabic: string };
+type Fonts = { display: string; body: string; urdu: string; arabic: string; quran: string };
 
 const EN_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const UR_DAYS = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
@@ -43,7 +43,7 @@ export function posterText(p: PosterInput) {
   const murabbi = p.murabbi && !/^pending$/i.test(p.murabbi.trim()) ? p.murabbi.trim() : "";
   return {
     ur,
-    basmala: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+    basmala: "بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ",
     kicker: ur ? "قرآن حلقہ" : "Quran Circle",
     topicLabel: p.topicNumber ? (ur ? `موضوع ${p.topicNumber}` : `Topic ${p.topicNumber}`) : "",
     title: title ? (ur ? title.ur : title.en) : ur ? "درسِ قرآن" : "Study of the Quran",
@@ -182,8 +182,8 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
   const align: CanvasTextAlign = box.align === "center" ? "center" : rtl ? "right" : "left";
   const anchorX = box.align === "center" ? cx : rtl ? right : left;
   // Nastaliq and Arabic need much taller lines than Latin.
-  const lhOf = (font: string) => (font.includes(F.urdu) ? 1.7 : font.includes(F.arabic) ? 1.75 : 1.2);
-
+  // Line boxes come from the glyphs' real ink (Nastaliq reaches far above and below the em box),
+  // so Urdu lines never collide whatever Nastaliq face the phone uses.
   const fit = (s: string, font: string, size: number, width: number, maxLines: number, minSize: number) => {
     let sz = size, lines: string[] = [];
     for (; sz >= minSize; sz -= 2) {
@@ -191,17 +191,39 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
       lines = wrap(ctx, s, width);
       if (lines.length <= maxLines) break;
     }
-    return { lines, sz, f: font.replace("{s}", String(sz)), lh: lhOf(font) };
+    const f = font.replace("{s}", String(sz));
+    ctx.font = f;
+    // Balance multi-line text so no word is left alone on the last line.
+    if (lines.length > 1) {
+      let w = width;
+      while (w > width * 0.4 && wrap(ctx, s, w - 12).length === lines.length) w -= 12;
+      lines = wrap(ctx, s, w);
+    }
+    ctx.direction = isArabicScript(s) ? "rtl" : "ltr";
+    let asc = 0, desc = 0;
+    for (const l of lines) {
+      const m = ctx.measureText(l);
+      asc = Math.max(asc, m.actualBoundingBoxAscent);
+      desc = Math.max(desc, m.actualBoundingBoxDescent);
+    }
+    // Never tighter than normal type: keeps short Latin lines (no ascenders/descenders) evenly spaced.
+    const arab = isArabicScript(s);
+    asc = Math.max(asc, sz * (arab ? 0.9 : 0.8));
+    desc = Math.max(desc, sz * (arab ? 0.45 : 0.24));
+    const lead = sz * (arab ? 0.3 : 0.18);
+    const step = asc + desc + lead;
+    // h = ink of every line plus the gaps between them, padded so neighbours never touch.
+    return { lines, sz, f, asc, step, h: lines.length * step - lead + sz * 0.12 };
   };
   const drawLines = (r: ReturnType<typeof fit>, x: number, y: number, a: CanvasTextAlign, color: string, s: string) => {
-    ctx.font = r.f; ctx.fillStyle = color; ctx.textAlign = a; ctx.textBaseline = "middle";
+    ctx.font = r.f; ctx.fillStyle = color; ctx.textAlign = a; ctx.textBaseline = "alphabetic";
     ctx.direction = isArabicScript(s) ? "rtl" : "ltr";
-    r.lines.forEach((l, i) => ctx.fillText(l, x, y + (i + 0.5) * r.sz * r.lh));
+    r.lines.forEach((l, i) => ctx.fillText(l, x, y + r.sz * 0.06 + r.asc + i * r.step));
   };
   const text = (s: string, font: string, size: number, color: string, maxLines: number, minSize = size * 0.7): Item | null => {
     if (!s) return null;
     const r = fit(s, font, size, box.width, maxLines, minSize);
-    return { h: r.lines.length * r.sz * r.lh, draw: (y) => drawLines(r, anchorX, y, align, color, s) };
+    return { h: r.h, draw: (y) => drawLines(r, anchorX, y, align, color, s) };
   };
   const gap = (h: number): Item => ({ h, draw: () => {} });
 
@@ -212,7 +234,7 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
     const r = fit(t.refLine, font, (t.ur ? 46 : 42) * k, box.width - 80 * k, 1, 28 * k);
     ctx.font = r.f;
     const tw = Math.min(ctx.measureText(r.lines[0] ?? "").width, box.width - 80 * k);
-    const ph = r.sz * r.lh + 18 * k, pw = tw + 72 * k;
+    const ph = r.h + 22 * k, pw = tw + 72 * k;
     const px = box.align === "center" ? cx - pw / 2 : rtl ? right - pw : left;
     return {
       h: ph,
@@ -220,7 +242,7 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
         ctx.beginPath(); ctx.roundRect(px, y, pw, ph, ph / 2);
         ctx.fillStyle = P.iconBg; ctx.fill();
         ctx.strokeStyle = P.rule; ctx.lineWidth = 2.5; ctx.stroke();
-        drawLines({ ...r, lines: [r.lines.join(" ")] }, px + pw / 2, y + 9 * k, "center", P.accent, t.refLine);
+        drawLines(r, px + pw / 2, y + 11 * k, "center", P.accent, t.refLine);
       },
     };
   };
@@ -239,7 +261,7 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
       const value = fit(row.value, vf, (isArabicScript(row.value) ? 46 : 44) * k, textW, 2, 30 * k);
       const small = (x: string) => (x ? fit(x, isArabicScript(x) ? `{s}px ${F.urdu}` : `500 {s}px ${F.body}`, 32 * k, textW, 1, 22 * k) : null);
       const sub = small(row.sub), sub2 = small(row.sub2);
-      const h = label.sz * label.lh + value.lines.length * value.sz * value.lh + (sub ? sub.sz * sub.lh : 0) + (sub2 ? sub2.sz * sub2.lh : 0);
+      const h = label.h + 6 * k + value.h + (sub ? sub.h : 0) + (sub2 ? sub2.h : 0);
       return { ...row, labelR: label, valueR: value, subR: sub, sub2R: sub2, h: Math.max(h, icon) };
     });
     const rowGap = 30 * k;
@@ -261,9 +283,9 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
           const tx = rtl ? right - pad - icon - between : left + pad + icon + between;
           const a: CanvasTextAlign = rtl ? "right" : "left";
           let ty = ry;
-          drawLines(r.labelR, tx, ty, a, P.muted, r.label); ty += r.labelR.sz * r.labelR.lh;
-          drawLines(r.valueR, tx, ty, a, P.text, r.value); ty += r.valueR.lines.length * r.valueR.sz * r.valueR.lh;
-          if (r.subR) { drawLines(r.subR, tx, ty, a, P.muted, r.sub); ty += r.subR.sz * r.subR.lh; }
+          drawLines(r.labelR, tx, ty, a, P.muted, r.label); ty += r.labelR.h + 6 * k;
+          drawLines(r.valueR, tx, ty, a, P.text, r.value); ty += r.valueR.h;
+          if (r.subR) { drawLines(r.subR, tx, ty, a, P.muted, r.sub); ty += r.subR.h; }
           if (r.sub2R) drawLines(r.sub2R, tx, ty, a, P.muted, r.sub2);
           ry += r.h;
           if (i < rows.length - 1) {
@@ -279,10 +301,10 @@ function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmal
   const build = (k: number) => {
     const titleSize = (opts.titleSize ?? (t.ur ? 112 : 128)) * k;
     return [
-      opts.basmala !== false ? text(t.basmala, `{s}px ${F.arabic}`, 66 * k, P.accent, 1, 44 * k) : null,
+      opts.basmala !== false ? text(t.basmala, `{s}px ${F.quran}`, 88 * k, P.accent, 1, 56 * k) : null,
       opts.basmala !== false ? gap(26 * k) : null,
       text(t.topicLabel ? `${t.kicker} · ${t.topicLabel}` : t.kicker, t.ur ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (t.ur ? 46 : 42) * k, P.accent, 1, 30 * k),
-      gap((t.ur ? 60 : 10) * k),
+      gap((t.ur ? 60 : 22) * k),
       text(t.title, t.ur ? `700 {s}px ${F.urdu}` : `{s}px ${F.display}`, titleSize, P.title, t.ur ? 2 : 3, titleSize * 0.55),
       gap(22 * k),
       refChip(k),
@@ -393,7 +415,7 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     ctx.fillStyle = "#1d3a7a";
     ctx.beginPath(); ctx.ellipse(W / 2, cy, 300, 92, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#c79a3b"; ctx.lineWidth = 5; ctx.stroke();
-    ctx.font = `60px ${F.arabic}`; ctx.fillStyle = "#f3d58a"; ctx.textAlign = "center"; ctx.direction = "rtl";
+    ctx.font = `80px ${F.quran}`; ctx.fillStyle = "#f3d58a"; ctx.textAlign = "center"; ctx.direction = "rtl";
     ctx.textBaseline = "middle"; ctx.fillText(t.basmala, W / 2, cy + 4);
     stack(ctx, t, F, { accent: "#8a5e0c", title: "#14244d", text: "#14244d", muted: "#5d6478", rule: "#c79a3b", panel: "rgba(29,58,122,.05)", panelLine: "rgba(199,154,59,.55)", iconBg: "rgba(199,154,59,.16)" }, { top: 450, bottom: H - 250, width: 740, align: "center" }, { basmala: false });
     footer(ctx, t, F, "#5d6478", H - m - bw - 60);
@@ -435,7 +457,7 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     // Basmala plate over the panel
     ctx.fillStyle = "#fbfaf6";
     ctx.beginPath(); ctx.roundRect(W / 2 - 380, 150, 760, 150, 75); ctx.fill();
-    ctx.font = `58px ${F.arabic}`; ctx.fillStyle = "#0f6f73"; ctx.textAlign = "center"; ctx.direction = "rtl";
+    ctx.font = `78px ${F.quran}`; ctx.fillStyle = "#0f6f73"; ctx.textAlign = "center"; ctx.direction = "rtl";
     ctx.textBaseline = "middle"; ctx.fillText(t.basmala, W / 2, 228);
     stack(ctx, t, F, { accent: "#0f6f73", title: "#101828", text: "#101828", muted: "#667085", rule: "#e9a23b", panel: "#ffffff", panelLine: "rgba(15,111,115,.18)", iconBg: "rgba(15,111,115,.1)" }, { top: ph + 70, bottom: H - 190, width: 880, align: "start" }, { basmala: false });
     ctx.fillStyle = "#0f6f73"; ctx.fillRect(0, H - 150, W, 150);
@@ -452,6 +474,7 @@ export async function loadFonts(): Promise<Fonts> {
     body: v("--font-inter", "system-ui, sans-serif"),
     urdu: `${v("--font-noto-urdu", "serif")}, ${v("--font-inter", "system-ui")}`,
     arabic: v("--font-amiri", "serif"),
+    quran: `"PDMS Saleem QuranFont", ${v("--font-amiri", "serif")}`,
   };
   await Promise.all([
     document.fonts.load(`48px ${F.display}`, "Aa"),
@@ -461,6 +484,7 @@ export async function loadFonts(): Promise<Fonts> {
     document.fonts.load(`700 48px ${F.urdu}`, "اب"),
     document.fonts.load(`48px ${F.urdu}`, "اب"),
     document.fonts.load(`48px ${F.arabic}`, "بسم"),
+    document.fonts.load(`48px "PDMS Saleem QuranFont"`, "بسم"),
   ]).catch(() => {});
   return F;
 }
