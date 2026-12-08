@@ -92,7 +92,7 @@ export default function Circles() {
     return rows
       .filter((r) => (show === "all" || (show === "empty" ? r.members === 0 : show === "nomurabbi" ? r.murabbiMissing : r.status === show))
         && (!q || r.name.toLowerCase().includes(q) || r.ucName.toLowerCase().includes(q) || r.murabbi_name?.toLowerCase().includes(q)))
-      .sort((a, b) => order[a.status] - order[b.status] || a.ucName.localeCompare(b.ucName) || a.name.localeCompare(b.name));
+      .sort((a, b) => order[a.status] - order[b.status] || a.ucName.localeCompare(b.ucName, undefined, { numeric: true }) || a.name.localeCompare(b.name));
   }, [rows, show, query]);
 
   const tally = { active: rows.filter((r) => r.status === "active").length, quiet: rows.filter((r) => r.status === "quiet").length, never: rows.filter((r) => r.status === "never").length };

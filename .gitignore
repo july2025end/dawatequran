@@ -6,3 +6,4 @@
 # OS files and dependencies
 .DS_Store
 node_modules/
+database/backups/

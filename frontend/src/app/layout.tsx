@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Amiri_Quran, Inter } from "next/font/google";
+import { Amiri_Quran, Inter, Marcellus } from "next/font/google";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui";
 import "./globals.css";
@@ -19,6 +19,8 @@ const notoUrdu = localFont({
 });
 // Quran: the IndoPak face in /public/fonts first, Amiri Quran as the web fallback.
 const amiriQuran = Amiri_Quran({ weight: ["400"], subsets: ["arabic"], variable: "--font-amiri", display: "swap" });
+// Poster titles (English). Not preloaded: only the poster maker draws with it.
+const marcellus = Marcellus({ weight: ["400"], subsets: ["latin"], variable: "--font-poster", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: { default: "Dawat-e-Quran · Zone 5", template: "%s · Dawat-e-Quran" },
@@ -48,7 +50,7 @@ const swScript = `if("serviceWorker" in navigator)addEventListener("load",functi
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // suppressHydrationWarning: data-theme is set by themeScript before React loads.
-    <html lang="en" className={`${inter.variable} ${notoUrdu.variable} ${amiriQuran.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${notoUrdu.variable} ${amiriQuran.variable} ${marcellus.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: swScript }} />
