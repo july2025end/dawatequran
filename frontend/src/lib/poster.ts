@@ -16,6 +16,7 @@ export type PosterInput = {
   title?: string | null; // syllabus title, e.g. "Topic 4: ایمان کی دولت (Wealth of Faith)"
   reference?: string | null; // e.g. "البقرة (Al-Baqarah) 284-286"
   location: string;
+  time?: string; // "HH:MM" (24h), optional
 };
 
 type Fonts = { display: string; body: string; urdu: string; arabic: string; quran: string };
@@ -53,6 +54,16 @@ export function urduUc(name: string) {
   return name;
 }
 
+/** "19:30" -> "7:30 PM" / "شام 7:30 بجے". Empty when no time is set. */
+export function formatTime(hhmm: string | undefined, ur: boolean) {
+  const m = (hhmm ?? "").match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return "";
+  const h = Number(m[1]), min = m[2], h12 = h % 12 || 12;
+  if (!ur) return `${h12}:${min} ${h < 12 ? "AM" : "PM"}`;
+  const part = h < 4 ? "رات" : h < 12 ? "صبح" : h < 15 ? "دوپہر" : h < 17 ? "سہ پہر" : h < 20 ? "شام" : "رات";
+  return `${part} ${h12}:${min} بجے`;
+}
+
 export function posterText(p: PosterInput) {
   const ur = p.lang === "ur";
   const d = new Date(p.date + "T12:00:00");
@@ -73,6 +84,7 @@ export function posterText(p: PosterInput) {
       : ur ? `${UR_DAYS[d.getDay()]}، ${d.getDate()} ${URDU_MONTHS[d.getMonth()]} ${d.getFullYear()}`
       : `${EN_DAYS[d.getDay()]}, ${d.getDate()} ${EN_MONTHS[d.getMonth()]} ${d.getFullYear()}`,
     place: p.location.trim(),
+    time: formatTime(p.time, ur),
     circleLine: circle,
     ucName: ur ? urduUc(p.ucName) : p.ucName,
     murabbi: murabbi ? (ur ? `مربی: ${murabbi}` : `Led by ${murabbi}`) : "",
@@ -395,15 +407,17 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
     const padX = 36 * k, padY = 36 * k, icon = 92 * k, between = 26 * k, rowGap = 38 * k;
     const textW = box.width - padX * 2 - icon - between;
     const rows = [
-      { icon: "cal", value: t.date, subs: [] as string[], oneLine: true },
-      ...(t.place ? [{ icon: "pin", value: t.place, subs: [] as string[], oneLine: false }] : []),
-      { icon: "people", value: t.circleLine, subs: [t.ucName, t.murabbi].filter(Boolean), oneLine: true },
+      { icon: "cal", value: t.date, value2: t.time, subs: [] as string[], oneLine: true },
+      ...(t.place ? [{ icon: "pin", value: t.place, value2: "", subs: [] as string[], oneLine: false }] : []),
+      { icon: "people", value: t.circleLine, value2: "", subs: [t.ucName, t.murabbi].filter(Boolean), oneLine: true },
     ].map((row) => {
       const vf = isArabicScript(row.value) ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`;
       const value = fit(row.value, vf, (isArabicScript(row.value) ? 54 : 48) * k, textW, row.oneLine ? 1 : 2, (row.oneLine ? 30 : 32) * k);
       const subs = row.subs.map((x) => ({ x, r: fit(x, isArabicScript(x) ? `{s}px ${F.urdu}` : `500 {s}px ${F.body}`, (isArabicScript(x) ? 40 : 34) * k, textW, 1, 24 * k) }));
-      const h = value.h + subs.reduce((a, b) => a + b.r.h, 0);
-      return { ...row, valueR: value, subsR: subs, textH: h, h: Math.max(h, icon) };
+      // Time: a second bold line under the date.
+      const value2 = row.value2 ? fit(row.value2, isArabicScript(row.value2) ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (isArabicScript(row.value2) ? 50 : 44) * k, textW, 1, 28 * k) : null;
+      const h = value.h + (value2 ? value2.h : 0) + subs.reduce((a, b) => a + b.r.h, 0);
+      return { ...row, valueR: value, value2R: value2, subsR: subs, textH: h, h: Math.max(h, icon) };
     });
     const total = padY * 2 + rows.reduce((a, r) => a + r.h, 0) + rowGap * (rows.length - 1);
     return {
@@ -426,6 +440,7 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
           const a: CanvasTextAlign = rtl ? "right" : "left";
           let ty = ry + (r.h - r.textH) / 2;
           drawLines(r.valueR, tx, ty, a, T.text, r.value); ty += r.valueR.h;
+          if (r.value2R) { drawLines(r.value2R, tx, ty, a, T.accent, r.value2); ty += r.value2R.h; }
           for (const sub of r.subsR) { drawLines(sub.r, tx, ty, a, T.muted, sub.x); ty += sub.r.h; }
           ry += r.h;
           if (i < rows.length - 1) {

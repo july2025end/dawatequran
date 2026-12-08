@@ -27,6 +27,7 @@ export default function PosterMaker({ open, onClose, ucs, circles, syllabus, ini
   const [circle, setCircle] = useState(initial.circle);
   const [topic, setTopic] = useState(initial.topic);
   const [location, setLocation] = useState(initial.location);
+  const [time, setTime] = useState("");
   const [template, setTemplate] = useState<TemplateId>("lapis");
   const [fonts, setFonts] = useState<Awaited<ReturnType<typeof loadFonts>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export default function PosterMaker({ open, onClose, ucs, circles, syllabus, ini
 
   const input: PosterInput | null = ready ? {
     lang, date, ucName: ucRow.name, circleName: circleRow.name, murabbi: circleRow.murabbi_name, murabbiUr: circleRow.murabbi_name_ur,
-    topicNumber: topicRow?.topic_number ?? null, title: topicRow?.title ?? null, reference: topicRow?.reference ?? null, location,
+    topicNumber: topicRow?.topic_number ?? null, title: topicRow?.title ?? null, reference: topicRow?.reference ?? null, location, time,
   } : null;
 
   useEffect(() => {
@@ -117,7 +118,10 @@ export default function PosterMaker({ open, onClose, ucs, circles, syllabus, ini
           <label className="block"><span className="form-label">{t("Date")}</span>
             <input type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="block"><span className="form-label">{t("Location")}</span>
+          <label className="block"><span className="form-label">{t("Time (optional)")}</span>
+            <input type="time" className="form-input" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
+          <label className="block sm:col-span-2"><span className="form-label">{t("Location")}</span>
             <input dir="auto" className="form-input" value={location} placeholder={t("e.g. Masjid name, street")} onChange={(e) => setLocation(e.target.value)} autoComplete="off" />
           </label>
           <label className="block"><span className="form-label">{t("Union council")}</span>
