@@ -103,7 +103,7 @@ export default function MonthlyReport() {
       }
       downloadCsv(`attendance-by-member-${month}.csv`, [
         ["Name", "Type", "Phone", "Circle", "Union council", "Present", "Leave", "Absent", "Attendance %"],
-        ...[...per.values()].sort((a, b) => a.uc.localeCompare(b.uc) || a.circle.localeCompare(b.circle) || a.name.localeCompare(b.name))
+        ...[...per.values()].sort((a, b) => a.uc.localeCompare(b.uc, undefined, { numeric: true }) || a.circle.localeCompare(b.circle) || a.name.localeCompare(b.name))
           .map((e) => [e.name, e.type, e.phone, e.circle, e.uc, e.present, e.leave, e.absent, e.present + e.absent ? Math.round((e.present / (e.present + e.absent)) * 100) : ""]),
       ]);
     } catch (e) {
