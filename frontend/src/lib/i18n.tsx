@@ -141,6 +141,7 @@ const UR: Record<string, string> = {
   "Location": "مقام",
   // Poster maker
   "Make poster": "پوسٹر بنائیں",
+  "Time (optional)": "وقت (اختیاری)",
   "Make a poster": "پوسٹر بنائیں",
   "Invite people to your Quran circle": "لوگوں کو اپنے قرآن حلقے کی دعوت دیں",
   "Poster language": "پوسٹر کی زبان",
