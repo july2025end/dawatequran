@@ -27,7 +27,7 @@ export default function PosterMaker({ open, onClose, ucs, circles, syllabus, ini
   const [circle, setCircle] = useState(initial.circle);
   const [topic, setTopic] = useState(initial.topic);
   const [location, setLocation] = useState(initial.location);
-  const [template, setTemplate] = useState<TemplateId>("midnight");
+  const [template, setTemplate] = useState<TemplateId>("lapis");
   const [fonts, setFonts] = useState<Awaited<ReturnType<typeof loadFonts>> | null>(null);
   const [busy, setBusy] = useState(false);
   const preview = useRef<HTMLCanvasElement>(null);
@@ -43,7 +43,7 @@ export default function PosterMaker({ open, onClose, ucs, circles, syllabus, ini
   const ready = !!(ucRow && circleRow && date);
 
   const input: PosterInput | null = ready ? {
-    lang, date, ucName: ucRow.name, circleName: circleRow.name, murabbi: circleRow.murabbi_name,
+    lang, date, ucName: ucRow.name, circleName: circleRow.name, murabbi: circleRow.murabbi_name, murabbiUr: circleRow.murabbi_name_ur,
     topicNumber: topicRow?.topic_number ?? null, title: topicRow?.title ?? null, reference: topicRow?.reference ?? null, location,
   } : null;
 
