@@ -3,7 +3,8 @@
 import { displayName, LangToggle, URDU_MONTHS, useLangDocument, useT } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { Check, ChevronRight, ExternalLink, History, Loader2, LogOut, MapPin, Search, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, History, ImageIcon, Loader2, LogOut, MapPin, Search, Trash2, UserPlus, Users } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BiText, Brand, EmptyState, QuranRef, Segmented, Sheet, ThemeToggle, toast } from "@/components/ui";
 import { getTafheemLink } from "@/lib/quran_utils";
@@ -11,6 +12,9 @@ import { CATEGORY_LABEL, cleanTitle, localDate } from "@/lib/data";
 import { flushPending, isNetworkError, pendingReports, queueReport, sendReport } from "@/lib/offline";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows come straight from Supabase joins */
+
+// Loaded on first use, so the attendance page stays light.
+const PosterMaker = dynamic(() => import("@/components/PosterMaker"), { ssr: false });
 
 // Toast instead of a blocking alert; wording decides the colour.
 const notify = (m: string) => toast(m, /error|please|couldn|choose|enter/i.test(m) ? "error" : "success");
@@ -38,6 +42,7 @@ export default function AttendancePage() {
   const [topicTouched, setTopicTouched] = useState(false);
   const [thanks, setThanks] = useState<{ present: number; total: number; streak: number; place: string; offline: boolean } | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [posterOpen, setPosterOpen] = useState(false);
 
   // Reports saved without signal are sent as soon as the phone is back online.
   useEffect(() => {
@@ -503,7 +508,19 @@ export default function AttendancePage() {
               </label>
             )}
           </div>
+          <button type="button" className="btn btn-tinted w-full" onClick={() => setPosterOpen(true)} disabled={loading}>
+            <ImageIcon className="h-4 w-4" /> {t("Make poster")}
+          </button>
         </section>
+
+        {posterOpen && <PosterMaker
+          open
+          onClose={() => setPosterOpen(false)}
+          ucs={ucs}
+          circles={circles}
+          syllabus={syllabus}
+          initial={{ uc: selectedUC, circle: selectedCircle, date: sessionDate, topic: effectiveTopic, location }}
+        />}
 
         {!ready ? (
           <div className="card"><EmptyState icon={Users} title={isIjtima ? t("Choose your council") : t("Choose your circle")} text={t("Your members and past reports appear here once you choose.")} /></div>
