@@ -43,7 +43,7 @@ export function posterText(p: PosterInput) {
   const murabbi = p.murabbi && !/^pending$/i.test(p.murabbi.trim()) ? p.murabbi.trim() : "";
   return {
     ur,
-    basmala: "بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ",
+    basmala: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
     kicker: ur ? "قرآن حلقہ" : "Quran Circle",
     topicLabel: p.topicNumber ? (ur ? `موضوع ${p.topicNumber}` : `Topic ${p.topicNumber}`) : "",
     title: title ? (ur ? title.ur : title.en) : ur ? "درسِ قرآن" : "Study of the Quran",
@@ -53,7 +53,8 @@ export function posterText(p: PosterInput) {
       : ur ? `${UR_DAYS[d.getDay()]}، ${d.getDate()} ${URDU_MONTHS[d.getMonth()]} ${d.getFullYear()}`
       : `${EN_DAYS[d.getDay()]}, ${d.getDate()} ${EN_MONTHS[d.getMonth()]} ${d.getFullYear()}`,
     place: p.location.trim(),
-    circleLine: `${circle} · ${p.ucName}`,
+    circleLine: circle,
+    ucName: p.ucName,
     murabbi: murabbi ? (ur ? `مربی: ${murabbi}` : `Led by ${murabbi}`) : "",
     invite: ur ? "آپ سب کو شرکت کی دعوت ہے" : "Everyone is warmly invited",
     footer: ur ? "دعوتِ قرآن · زون 5، اسلام آباد" : "Dawat-e-Quran · Zone 5, Islamabad",
@@ -145,107 +146,165 @@ function wrap(ctx: Ctx, text: string, maxW: number) {
 
 // ---------- content stack, shared by every template ----------
 
-type Palette = { accent: string; title: string; text: string; muted: string; rule: string };
+type Palette = {
+  accent: string; title: string; text: string; muted: string; rule: string;
+  panel: string; panelLine: string; iconBg: string;
+};
 type Box = { top: number; bottom: number; width: number; align: "center" | "start"; x?: number };
-
 type Item = { h: number; draw: (y: number) => void };
+
+const isArabicScript = (s: string) => /[؀-ۿ]/.test(s);
+
+function calendarIcon(ctx: Ctx, x: number, y: number, s: number, color: string) {
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = s * 0.09; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.roundRect(x - s * 0.4, y - s * 0.32, s * 0.8, s * 0.72, s * 0.12); ctx.stroke();
+  ctx.fillRect(x - s * 0.4, y - s * 0.32, s * 0.8, s * 0.2);
+  ctx.fillRect(x - s * 0.24, y - s * 0.46, s * 0.09, s * 0.2); ctx.fillRect(x + s * 0.15, y - s * 0.46, s * 0.09, s * 0.2);
+  for (const [dx, dy] of [[-0.2, 0.06], [0, 0.06], [0.2, 0.06], [-0.2, 0.24], [0, 0.24]]) ctx.fillRect(x + dx * s - s * 0.05, y + dy * s - s * 0.05, s * 0.1, s * 0.1);
+  ctx.restore();
+}
+function peopleIcon(ctx: Ctx, x: number, y: number, s: number, color: string) {
+  ctx.save(); ctx.fillStyle = color;
+  const person = (px: number, r: number) => {
+    ctx.beginPath(); ctx.arc(px, y - s * 0.16, r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(px, y + s * 0.3, r * 1.7, r * 1.5, 0, Math.PI, 0); ctx.fill();
+  };
+  ctx.globalAlpha = 0.6; person(x - s * 0.2, s * 0.13); person(x + s * 0.2, s * 0.13);
+  ctx.globalAlpha = 1; person(x, s * 0.17);
+  ctx.restore();
+}
 
 function stack(ctx: Ctx, t: Text, F: Fonts, P: Palette, box: Box, opts: { basmala?: boolean; titleSize?: number } = {}) {
   const rtl = t.ur;
   const cx = box.x ?? W / 2;
   const left = cx - box.width / 2;
-  const anchorX = box.align === "center" ? cx : rtl ? left + box.width : left;
+  const right = left + box.width;
   const align: CanvasTextAlign = box.align === "center" ? "center" : rtl ? "right" : "left";
-  const body = t.ur ? F.urdu : F.body;
-  // Nastaliq needs much taller lines than Latin.
-  const lh = t.ur ? 1.75 : 1.22;
-  const ascent = t.ur ? 1.05 : 0.86;
+  const anchorX = box.align === "center" ? cx : rtl ? right : left;
+  // Nastaliq and Arabic need much taller lines than Latin.
+  const lhOf = (font: string) => (font.includes(F.urdu) ? 1.7 : font.includes(F.arabic) ? 1.75 : 1.2);
 
-  const text = (s: string, font: string, size: number, color: string, maxLines = 2, minSize = size * 0.7, lineH = lh): Item | null => {
-    if (!s) return null;
-    const sRtl = /[\u0600-\u06FF]/.test(s);
-    let lines: string[] = [];
-    let sz = size;
+  const fit = (s: string, font: string, size: number, width: number, maxLines: number, minSize: number) => {
+    let sz = size, lines: string[] = [];
     for (; sz >= minSize; sz -= 2) {
       ctx.font = font.replace("{s}", String(sz));
-      lines = wrap(ctx, s, box.width);
+      lines = wrap(ctx, s, width);
       if (lines.length <= maxLines) break;
     }
-    const f = font.replace("{s}", String(sz));
-    return {
-      h: lines.length * sz * lineH,
-      draw: (y) => {
-        ctx.font = f; ctx.fillStyle = color; ctx.textAlign = align; ctx.direction = sRtl ? "rtl" : "ltr"; ctx.textBaseline = "alphabetic";
-        lines.forEach((l, i) => ctx.fillText(l, anchorX, y + i * sz * lineH + sz * ascent + (sz * lineH - sz) / 2));
-      },
-    };
+    return { lines, sz, f: font.replace("{s}", String(sz)), lh: lhOf(font) };
+  };
+  const drawLines = (r: ReturnType<typeof fit>, x: number, y: number, a: CanvasTextAlign, color: string, s: string) => {
+    ctx.font = r.f; ctx.fillStyle = color; ctx.textAlign = a; ctx.textBaseline = "middle";
+    ctx.direction = isArabicScript(s) ? "rtl" : "ltr";
+    r.lines.forEach((l, i) => ctx.fillText(l, x, y + (i + 0.5) * r.sz * r.lh));
+  };
+  const text = (s: string, font: string, size: number, color: string, maxLines: number, minSize = size * 0.7): Item | null => {
+    if (!s) return null;
+    const r = fit(s, font, size, box.width, maxLines, minSize);
+    return { h: r.lines.length * r.sz * r.lh, draw: (y) => drawLines(r, anchorX, y, align, color, s) };
   };
   const gap = (h: number): Item => ({ h, draw: () => {} });
-  const ornament: Item = {
-    h: 56,
-    draw: (y) => {
-      const my = y + 28;
-      const ox = box.align === "center" ? cx : anchorX + (rtl ? -22 : 22);
-      ctx.strokeStyle = P.rule; ctx.lineWidth = 3;
-      if (box.align === "center") {
-        ctx.beginPath(); ctx.moveTo(cx - 190, my); ctx.lineTo(cx - 40, my); ctx.moveTo(cx + 40, my); ctx.lineTo(cx + 190, my); ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.moveTo(ox + (rtl ? -40 : 40), my); ctx.lineTo(ox + (rtl ? -240 : 240), my); ctx.stroke();
-      }
-      ctx.fillStyle = P.accent; star8(ctx, ox, my, 22); ctx.fill();
-    },
-  };
-  const placeItem = (): Item | null => {
-    if (!t.place) return null;
-    const size = 46;
-    const placeRtl = /[\u0600-\u06FF]/.test(t.place);
-    const placeFont = placeRtl ? F.urdu : F.body;
-    const inner = text(t.place, `500 {s}px ${placeFont}`, size, P.text, 2, 34, placeRtl ? 1.75 : 1.22);
-    if (!inner) return null;
+
+  // Surah reference in an outlined pill.
+  const refChip = (k: number): Item | null => {
+    if (!t.refLine) return null;
+    const font = t.ur ? `{s}px ${F.urdu}` : `600 {s}px ${F.body}`;
+    const r = fit(t.refLine, font, (t.ur ? 46 : 42) * k, box.width - 80 * k, 1, 28 * k);
+    ctx.font = r.f;
+    const tw = Math.min(ctx.measureText(r.lines[0] ?? "").width, box.width - 80 * k);
+    const ph = r.sz * r.lh + 18 * k, pw = tw + 72 * k;
+    const px = box.align === "center" ? cx - pw / 2 : rtl ? right - pw : left;
     return {
-      h: inner.h,
+      h: ph,
       draw: (y) => {
-        inner.draw(y);
-        // Pin sits before the first line.
-        ctx.font = `500 ${size}px ${placeFont}`;
-        const lines = wrap(ctx, t.place, box.width);
-        const firstW = Math.min(ctx.measureText(lines[0] ?? "").width, box.width);
-        const startX = box.align === "center" ? cx + (placeRtl ? firstW / 2 + 34 : -firstW / 2 - 34) : anchorX + (rtl ? 34 : -34);
-        pin(ctx, startX, y + inner.h / lines.length / 2, 46, P.accent);
+        ctx.beginPath(); ctx.roundRect(px, y, pw, ph, ph / 2);
+        ctx.fillStyle = P.iconBg; ctx.fill();
+        ctx.strokeStyle = P.rule; ctx.lineWidth = 2.5; ctx.stroke();
+        drawLines({ ...r, lines: [r.lines.join(" ")] }, px + pw / 2, y + 9 * k, "center", P.accent, t.refLine);
       },
     };
   };
 
-  const titleSize = opts.titleSize ?? (t.ur ? 92 : 110);
-  const items = [
-    opts.basmala !== false ? text(t.basmala, `{s}px ${F.arabic}`, 58, P.accent, 1, 40, 1.9) : null,
-    opts.basmala !== false ? gap(36) : null,
-    text(t.kicker, t.ur ? `700 {s}px ${F.urdu}` : `600 {s}px ${F.body}`, t.ur ? 44 : 40, P.accent, 1),
-    t.topicLabel ? text(t.topicLabel, `500 {s}px ${body}`, t.ur ? 36 : 34, P.muted, 1) : null,
-    gap(20),
-    text(t.title, t.ur ? `700 {s}px ${F.urdu}` : `{s}px ${F.display}`, titleSize, P.title, t.ur ? 3 : 4, titleSize * 0.55, t.ur ? 1.7 : 1.08),
-    gap(18),
-    t.refLine ? text(t.refLine, t.ur ? `{s}px ${F.urdu}` : `500 {s}px ${F.body}`, t.ur ? 42 : 40, P.accent, 2, 30) : null,
-    !t.ur && t.refArabic ? text(t.refArabic, `{s}px ${F.arabic}`, 56, P.muted, 1, 40, 1.6) : null,
-    gap(30), ornament, gap(30),
-    text(t.date, `700 {s}px ${body}`, t.ur ? 50 : 52, P.title, 2, 38),
-    gap(16),
-    placeItem(),
-    gap(16),
-    text(t.circleLine, `500 {s}px ${body}`, t.ur ? 34 : 34, P.muted, 2, 26),
-    t.murabbi ? text(t.murabbi, `500 {s}px ${body}`, 32, P.muted, 1, 24) : null,
-    gap(40),
-    text(t.invite, t.ur ? `700 {s}px ${F.urdu}` : `italic {s}px ${F.display}`, t.ur ? 46 : 48, P.accent, 2, 34),
-  ].filter(Boolean) as Item[];
+  // When / where / which circle, each with an icon and a small label.
+  const panel = (k: number): Item => {
+    const pad = 40 * k, icon = 84 * k, between = 28 * k;
+    const textW = box.width - pad * 2 - icon - between;
+    const rows = [
+      { icon: "cal", label: t.ur ? "تاریخ" : "Date", value: t.date, sub: "", sub2: "" },
+      ...(t.place ? [{ icon: "pin", label: t.ur ? "مقام" : "Venue", value: t.place, sub: "", sub2: "" }] : []),
+      { icon: "people", label: t.ur ? "حلقہ" : "Circle", value: t.circleLine, sub: t.ucName, sub2: t.murabbi },
+    ].map((row) => {
+      const vf = isArabicScript(row.value) ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`;
+      const label = fit(row.label, t.ur ? `{s}px ${F.urdu}` : `600 {s}px ${F.body}`, (t.ur ? 32 : 28) * k, textW, 1, 20 * k);
+      const value = fit(row.value, vf, (isArabicScript(row.value) ? 46 : 44) * k, textW, 2, 30 * k);
+      const small = (x: string) => (x ? fit(x, isArabicScript(x) ? `{s}px ${F.urdu}` : `500 {s}px ${F.body}`, 32 * k, textW, 1, 22 * k) : null);
+      const sub = small(row.sub), sub2 = small(row.sub2);
+      const h = label.sz * label.lh + value.lines.length * value.sz * value.lh + (sub ? sub.sz * sub.lh : 0) + (sub2 ? sub2.sz * sub2.lh : 0);
+      return { ...row, labelR: label, valueR: value, subR: sub, sub2R: sub2, h: Math.max(h, icon) };
+    });
+    const rowGap = 30 * k;
+    const total = pad * 2 + rows.reduce((s2, r) => s2 + r.h, 0) + rowGap * (rows.length - 1);
+    return {
+      h: total,
+      draw: (y) => {
+        ctx.beginPath(); ctx.roundRect(left, y, box.width, total, 36 * k);
+        ctx.fillStyle = P.panel; ctx.fill();
+        ctx.strokeStyle = P.panelLine; ctx.lineWidth = 2; ctx.stroke();
+        let ry = y + pad;
+        rows.forEach((r, i) => {
+          const iconX = rtl ? right - pad - icon / 2 : left + pad + icon / 2;
+          const iy = ry + icon / 2;
+          ctx.fillStyle = P.iconBg; ctx.beginPath(); ctx.arc(iconX, iy, icon / 2, 0, Math.PI * 2); ctx.fill();
+          if (r.icon === "cal") calendarIcon(ctx, iconX, iy, icon * 0.55, P.accent);
+          else if (r.icon === "pin") pin(ctx, iconX, iy, icon * 0.62, P.accent);
+          else peopleIcon(ctx, iconX, iy, icon * 0.62, P.accent);
+          const tx = rtl ? right - pad - icon - between : left + pad + icon + between;
+          const a: CanvasTextAlign = rtl ? "right" : "left";
+          let ty = ry;
+          drawLines(r.labelR, tx, ty, a, P.muted, r.label); ty += r.labelR.sz * r.labelR.lh;
+          drawLines(r.valueR, tx, ty, a, P.text, r.value); ty += r.valueR.lines.length * r.valueR.sz * r.valueR.lh;
+          if (r.subR) { drawLines(r.subR, tx, ty, a, P.muted, r.sub); ty += r.subR.sz * r.subR.lh; }
+          if (r.sub2R) drawLines(r.sub2R, tx, ty, a, P.muted, r.sub2);
+          ry += r.h;
+          if (i < rows.length - 1) {
+            ctx.strokeStyle = P.panelLine; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(rtl ? left + pad : tx, ry + rowGap / 2); ctx.lineTo(rtl ? tx : right - pad, ry + rowGap / 2); ctx.stroke();
+            ry += rowGap;
+          }
+        });
+      },
+    };
+  };
 
-  const total = items.reduce((s, i) => s + i.h, 0);
-  let y = box.top + Math.max(0, (box.bottom - box.top - total) / 2);
+  const build = (k: number) => {
+    const titleSize = (opts.titleSize ?? (t.ur ? 112 : 128)) * k;
+    return [
+      opts.basmala !== false ? text(t.basmala, `{s}px ${F.arabic}`, 66 * k, P.accent, 1, 44 * k) : null,
+      opts.basmala !== false ? gap(26 * k) : null,
+      text(t.topicLabel ? `${t.kicker} · ${t.topicLabel}` : t.kicker, t.ur ? `700 {s}px ${F.urdu}` : `700 {s}px ${F.body}`, (t.ur ? 46 : 42) * k, P.accent, 1, 30 * k),
+      gap((t.ur ? 60 : 10) * k),
+      text(t.title, t.ur ? `700 {s}px ${F.urdu}` : `{s}px ${F.display}`, titleSize, P.title, t.ur ? 2 : 3, titleSize * 0.55),
+      gap(22 * k),
+      refChip(k),
+      gap(46 * k),
+      panel(k),
+      gap(46 * k),
+      text(t.invite, t.ur ? `700 {s}px ${F.urdu}` : `italic {s}px ${F.display}`, (t.ur ? 58 : 56) * k, P.accent, 2, 36 * k),
+    ].filter(Boolean) as Item[];
+  };
+
+  // Shrink everything together until it fits the template's space.
+  const avail = box.bottom - box.top;
+  let items = build(1);
+  for (let k = 0.96; k >= 0.64 && items.reduce((s2, i) => s2 + i.h, 0) > avail; k -= 0.04) items = build(k);
+  const total = items.reduce((s2, i) => s2 + i.h, 0);
+  let y = box.top + Math.max(0, (avail - total) / 2);
   for (const i of items) { i.draw(y); y += i.h; }
 }
 
 function footer(ctx: Ctx, t: Text, F: Fonts, color: string, y: number) {
-  ctx.font = t.ur ? `34px ${F.urdu}` : `500 30px ${F.body}`;
-  ctx.fillStyle = color; ctx.textAlign = "center"; ctx.direction = t.ur ? "rtl" : "ltr";
+  ctx.font = t.ur ? `38px ${F.urdu}` : `500 32px ${F.body}`;
+  ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.direction = t.ur ? "rtl" : "ltr";
   ctx.fillText(t.footer, W / 2, y);
 }
 
@@ -283,7 +342,7 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     ctx.strokeRect(56, 56, W - 112, H - 112);
     ctx.strokeStyle = "rgba(232,195,114,.25)"; ctx.lineWidth = 1.5;
     ctx.strokeRect(72, 72, W - 144, H - 144);
-    stack(ctx, t, F, { accent: "#e8c372", title: "#ffffff", text: "#e8ecf8", muted: "#a9b4d6", rule: "rgba(232,195,114,.6)" }, { top: 380, bottom: H - 190, width: 840, align: "center" });
+    stack(ctx, t, F, { accent: "#e8c372", title: "#ffffff", text: "#ffffff", muted: "#b3bedf", rule: "rgba(232,195,114,.6)", panel: "rgba(255,255,255,.07)", panelLine: "rgba(232,195,114,.28)", iconBg: "rgba(232,195,114,.14)" }, { top: 330, bottom: H - 190, width: 860, align: "center" });
     footer(ctx, t, F, "#a9b4d6", H - 120);
   },
 
@@ -308,7 +367,7 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     ctx.beginPath(); ctx.moveTo(W / 2 - 34, top + 150); ctx.lineTo(W / 2 + 34, top + 150); ctx.lineTo(W / 2 + 20, top + 215); ctx.lineTo(W / 2 - 20, top + 215); ctx.closePath(); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillRect(W / 2 - 40, bottom - 4, 80, 8);
-    stack(ctx, t, F, { accent: "#e6c36a", title: "#fdf8ea", text: "#e7efe9", muted: "#a9c9bd", rule: "rgba(230,195,106,.6)" }, { top: 420, bottom: H - 230, width: 740, align: "center" });
+    stack(ctx, t, F, { accent: "#e6c36a", title: "#fdf8ea", text: "#ffffff", muted: "#b5d3c7", rule: "rgba(230,195,106,.6)", panel: "rgba(0,0,0,.18)", panelLine: "rgba(230,195,106,.3)", iconBg: "rgba(230,195,106,.15)" }, { top: 400, bottom: H - 210, width: 760, align: "center" });
     footer(ctx, t, F, "#cfe2da", H - 80);
   },
 
@@ -335,8 +394,8 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     ctx.beginPath(); ctx.ellipse(W / 2, cy, 300, 92, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#c79a3b"; ctx.lineWidth = 5; ctx.stroke();
     ctx.font = `60px ${F.arabic}`; ctx.fillStyle = "#f3d58a"; ctx.textAlign = "center"; ctx.direction = "rtl";
-    ctx.fillText(t.basmala, W / 2, cy + 22);
-    stack(ctx, t, F, { accent: "#9a6b12", title: "#14244d", text: "#2a2a2a", muted: "#5d6478", rule: "#c79a3b" }, { top: 460, bottom: H - 260, width: 720, align: "center" }, { basmala: false });
+    ctx.textBaseline = "middle"; ctx.fillText(t.basmala, W / 2, cy + 4);
+    stack(ctx, t, F, { accent: "#8a5e0c", title: "#14244d", text: "#14244d", muted: "#5d6478", rule: "#c79a3b", panel: "rgba(29,58,122,.05)", panelLine: "rgba(199,154,59,.55)", iconBg: "rgba(199,154,59,.16)" }, { top: 450, bottom: H - 250, width: 740, align: "center" }, { basmala: false });
     footer(ctx, t, F, "#5d6478", H - m - bw - 60);
   },
 
@@ -346,27 +405,27 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     g.addColorStop(0, "#1f2366"); g.addColorStop(0.42, "#6b3d8f"); g.addColorStop(0.68, "#d0647a"); g.addColorStop(0.86, "#f3a35a"); g.addColorStop(1, "#f7c46c");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     // Sun
-    const sy = H - 470;
+    const sy = H - 360;
     const sg = ctx.createRadialGradient(W / 2, sy, 30, W / 2, sy, 420);
     sg.addColorStop(0, "rgba(255,236,190,.95)"); sg.addColorStop(0.35, "rgba(255,210,140,.55)"); sg.addColorStop(1, "rgba(255,210,140,0)");
     ctx.fillStyle = sg; ctx.fillRect(0, sy - 420, W, 840);
     // Skyline silhouette
     ctx.fillStyle = "#2a1640";
-    const base = H - 300;
+    const base = H - 230;
     ctx.fillRect(0, base, W, H - base);
     const dome = (x: number, r: number) => { ctx.beginPath(); ctx.ellipse(x, base - 10, r, r * 1.15, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 3, base - 10 - r * 1.15 - 46, 6, 46); ctx.beginPath(); ctx.arc(x, base - 10 - r * 1.15 - 54, 9, 0, Math.PI * 2); ctx.fill(); };
     const minaret = (x: number, h: number) => { ctx.fillRect(x - 18, base - h, 36, h); ctx.fillRect(x - 28, base - h * 0.7, 56, 14); ctx.beginPath(); ctx.moveTo(x - 20, base - h); ctx.lineTo(x, base - h - 70); ctx.lineTo(x + 20, base - h); ctx.fill(); };
-    ctx.fillRect(250, base - 120, 580, 120);
-    dome(W / 2, 170); dome(330, 80); dome(W - 330, 80);
-    minaret(170, 380); minaret(W - 170, 380);
-    stack(ctx, t, F, { accent: "#ffd79a", title: "#ffffff", text: "#fff4e8", muted: "#f1d3e2", rule: "rgba(255,215,154,.7)" }, { top: 120, bottom: H - 720, width: 860, align: "center" });
+    ctx.fillRect(270, base - 90, 540, 90);
+    dome(W / 2, 130); dome(330, 64); dome(W - 330, 64);
+    minaret(150, 250); minaret(W - 150, 250);
+    stack(ctx, t, F, { accent: "#ffd79a", title: "#ffffff", text: "#ffffff", muted: "#f3d9e6", rule: "rgba(255,215,154,.7)", panel: "rgba(31,20,70,.32)", panelLine: "rgba(255,215,154,.35)", iconBg: "rgba(255,215,154,.16)" }, { top: 100, bottom: H - 590, width: 880, align: "center" });
     footer(ctx, t, F, "#e7cbe8", H - 120);
   },
 
   // Bright, modern: a tessellated panel on top, clean text below.
   tiles(ctx, t, F) {
     ctx.fillStyle = "#fbfaf6"; ctx.fillRect(0, 0, W, H);
-    const ph = 600;
+    const ph = 450;
     ctx.fillStyle = "#0f6f73"; ctx.fillRect(0, 0, W, ph);
     lattice(ctx, 0, 0, W, ph, 170, "#13868b", "#e9a23b", "#0b5559");
     // Scalloped edge
@@ -375,11 +434,10 @@ const draw: Record<TemplateId, (ctx: Ctx, t: Text, F: Fonts) => void> = {
     ctx.fillRect(0, ph, W, H - ph);
     // Basmala plate over the panel
     ctx.fillStyle = "#fbfaf6";
-    ctx.beginPath(); ctx.roundRect(W / 2 - 360, 210, 720, 150, 75); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(W / 2 - 380, 150, 760, 150, 75); ctx.fill();
     ctx.font = `58px ${F.arabic}`; ctx.fillStyle = "#0f6f73"; ctx.textAlign = "center"; ctx.direction = "rtl";
-    ctx.fillText(t.basmala, W / 2, 302);
-    ctx.fillStyle = "#e9a23b"; ctx.fillRect(t.ur ? W - 110 - 14 : 110, ph + 120, 14, 200);
-    stack(ctx, t, F, { accent: "#0f6f73", title: "#101828", text: "#1f2937", muted: "#667085", rule: "#e9a23b" }, { top: ph + 100, bottom: H - 200, width: 800, align: "start", x: W / 2 + (t.ur ? -20 : 20) }, { basmala: false, titleSize: t.ur ? 88 : 104 });
+    ctx.textBaseline = "middle"; ctx.fillText(t.basmala, W / 2, 228);
+    stack(ctx, t, F, { accent: "#0f6f73", title: "#101828", text: "#101828", muted: "#667085", rule: "#e9a23b", panel: "#ffffff", panelLine: "rgba(15,111,115,.18)", iconBg: "rgba(15,111,115,.1)" }, { top: ph + 70, bottom: H - 190, width: 880, align: "start" }, { basmala: false });
     ctx.fillStyle = "#0f6f73"; ctx.fillRect(0, H - 150, W, 150);
     footer(ctx, t, F, "#e6f2f2", H - 62);
   },
@@ -392,7 +450,7 @@ export async function loadFonts(): Promise<Fonts> {
   const F: Fonts = {
     display: v("--font-poster", "Georgia, serif"),
     body: v("--font-inter", "system-ui, sans-serif"),
-    urdu: v("--font-noto-urdu", "serif"),
+    urdu: `${v("--font-noto-urdu", "serif")}, ${v("--font-inter", "system-ui")}`,
     arabic: v("--font-amiri", "serif"),
   };
   await Promise.all([
