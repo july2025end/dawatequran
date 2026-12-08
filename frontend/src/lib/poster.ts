@@ -252,13 +252,8 @@ const LAYOUTS: Record<Layout, (ctx: Ctx, t: Text, F: Fonts, T: Theme) => void> =
     ctx.restore();
     pagePath(ctx, T.arch, left + 14, right - 14, apex + 18, spring + 4, bottom - 14);
     ctx.strokeStyle = T.gold; ctx.lineWidth = 2; ctx.stroke();
-    const plateY = T.arch === "round" ? 380 : 360, plateW = 660, plateH = 124;
-    ctx.beginPath(); ctx.roundRect(cx - plateW / 2, plateY - plateH / 2, plateW, plateH, plateH / 2);
-    const pl = ctx.createLinearGradient(cx - plateW / 2, 0, cx + plateW / 2, 0);
-    pl.addColorStop(0, T.band); pl.addColorStop(0.5, T.bandStar); pl.addColorStop(1, T.band);
-    ctx.fillStyle = pl; ctx.fill();
-    ctx.strokeStyle = T.gold; ctx.lineWidth = 2; ctx.stroke();
-    bismillah(ctx, t, F, plateY + 4, plateW - 120, T.plateText, 72);
+    const plateY = T.arch === "round" ? 380 : 360, plateH = 124;
+    bismillah(ctx, t, F, plateY, right - left - 200, T.title, 80);
     const divY = bottom - 112;
     footerLine(ctx, t, F, divY, T.gold, T.muted);
     content(ctx, t, F, T, { top: plateY + plateH / 2 + 36, bottom: divY - 36, width: right - left - 80 });
@@ -389,14 +384,22 @@ function content(ctx: Ctx, t: Text, F: Fonts, T: Theme, box: { top: number; bott
     const font = t.ur ? `600 {s}px ${F.urdu}` : `600 {s}px ${F.body}`;
     const r = fit(t.refLine, font, (t.ur ? 50 : 42) * k, box.width - 100 * k, 1, 26 * k);
     ctx.font = r.f;
-    const pw = Math.min(ctx.measureText(r.lines[0] ?? "").width, box.width - 100 * k) + 76 * k, ph = r.h + 24 * k;
+    ctx.direction = isArabicScript(t.refLine) ? "rtl" : "ltr";
+    const m0 = ctx.measureText(r.lines[0] ?? "");
+    const pw = Math.min(m0.width, box.width - 100 * k) + 76 * k;
+    const ph = m0.actualBoundingBoxAscent + m0.actualBoundingBoxDescent + 40 * k;
     return {
       h: ph,
       draw: (y) => {
         ctx.beginPath(); ctx.roundRect(cx - pw / 2, y, pw, ph, ph / 2);
         ctx.fillStyle = P.chipFill; ctx.fill();
         ctx.strokeStyle = P.chipLine; ctx.lineWidth = 2.5; ctx.stroke();
-        drawLines(r, cx, y + (ph - r.h) / 2, "center", P.accent, t.refLine);
+        ctx.save();
+        ctx.font = r.f; ctx.fillStyle = P.accent; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+        ctx.direction = isArabicScript(t.refLine) ? "rtl" : "ltr";
+        const ink = ctx.measureText(r.lines[0] ?? "");
+        ctx.fillText(r.lines[0] ?? "", cx, y + ph / 2 + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
+        ctx.restore();
       },
     };
   };
