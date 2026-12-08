@@ -219,3 +219,7 @@ export function LangToggle({ className = "" }: { className?: string }) {
 }
 
 export const URDU_MONTHS = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"];
+
+/** A member's name in the interface language: the Urdu name when there is one. */
+export const displayName = (p: { full_name?: string | null; full_name_ur?: string | null } | null | undefined, lang: Lang) =>
+  (lang === "ur" && p?.full_name_ur) || p?.full_name || "";

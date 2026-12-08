@@ -8,8 +8,8 @@ import { BiText, EmptyState, PageHeader, RateBar, SearchField, Segmented, Sheet,
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows come straight from Supabase joins */
 
-type Form = { full_name: string; phone: string; remarks: string; circle_id: string; ward: string; type: string; is_active: boolean };
-const blank: Form = { full_name: "", phone: "", remarks: "", circle_id: "", ward: "", type: "haazir_arkan", is_active: true };
+type Form = { full_name: string; full_name_ur: string; phone: string; remarks: string; circle_id: string; ward: string; type: string; is_active: boolean };
+const blank: Form = { full_name: "", full_name_ur: "", phone: "", remarks: "", circle_id: "", ward: "", type: "haazir_arkan", is_active: true };
 // Ward codes: numbers, W = Halqa Wukala, IY = Ideological Youth, N = not in a ward (away / moved).
 const wardLabel = (w: string) => (w === "N" ? "No ward" : /^\d+$/.test(w) ? `Ward ${w}` : w);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -73,7 +73,7 @@ export default function Directory() {
       (type === "all" || p.type === type) &&
       (uc === "all" || p.quran_circles?.union_councils?.name === uc) &&
       (ward === "all" || p.ward === ward) &&
-      (!q || p.full_name.toLowerCase().includes(q) || p.phone?.includes(q) || p.remarks?.toLowerCase().includes(q) || p.quran_circles?.name?.toLowerCase().includes(q)),
+      (!q || p.full_name.toLowerCase().includes(q) || p.full_name_ur?.includes(query.trim()) || p.phone?.includes(q) || p.remarks?.toLowerCase().includes(q) || p.quran_circles?.name?.toLowerCase().includes(q)),
     );
     const pct = (p: any) => p.attendance_pct ?? -1;
     return list.sort((a, b) =>
@@ -87,7 +87,7 @@ export default function Directory() {
   const inactiveCount = people.filter((p) => p.is_active === false).length;
 
   function openEdit(p: any) {
-    setEditing({ id: p.id, form: { full_name: p.full_name, phone: p.phone ?? "", remarks: p.remarks ?? "", circle_id: p.circle_id ?? "", ward: p.ward ?? "", type: p.type, is_active: p.is_active !== false } });
+    setEditing({ id: p.id, form: { full_name: p.full_name, full_name_ur: p.full_name_ur ?? "", phone: p.phone ?? "", remarks: p.remarks ?? "", circle_id: p.circle_id ?? "", ward: p.ward ?? "", type: p.type, is_active: p.is_active !== false } });
   }
 
   async function save() {
@@ -95,7 +95,7 @@ export default function Directory() {
     const { id, form } = editing;
     if (!form.full_name.trim() || !form.circle_id) { toast("Enter a name and choose a circle.", "error"); return; }
     setSaving(true);
-    const payload = { ...form, full_name: form.full_name.trim(), ward: form.ward.trim() || null };
+    const payload = { ...form, full_name: form.full_name.trim(), full_name_ur: form.full_name_ur.trim() || null, ward: form.ward.trim() || null };
     const { error } = id ? await supabase.from("participants").update(payload).eq("id", id) : await supabase.from("participants").insert([payload]);
     setSaving(false);
     if (error) { toast("Couldn’t save: " + error.message, "error"); return; }
@@ -183,6 +183,7 @@ export default function Directory() {
                     <span className="text-[15px] font-semibold truncate"><BiText text={p.full_name} /></span>
                     {p.is_active === false && <span className="badge badge-gray">Inactive</span>}
                   </span>
+                  {p.full_name_ur && p.full_name_ur !== p.full_name && <span className="block text-[14px] text-label-2 truncate" dir="rtl" lang="ur">{p.full_name_ur}</span>}
                   <span className="block text-[13px] text-label-2 truncate">
                     {p.type === "haazir_arkan" ? "Arkan" : "Public"} · {p.quran_circles?.name ?? "No circle"}{p.quran_circles?.union_councils?.name ? ` · ${p.quran_circles.union_councils.name}` : ""}{p.ward ? ` · ${wardLabel(p.ward)}` : ""}
                   </span>
@@ -222,6 +223,9 @@ export default function Directory() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block sm:col-span-2"><span className="form-label">Full name</span>
               <input dir="auto" className="form-input" value={f.full_name} onChange={(e) => setF({ full_name: e.target.value })} autoComplete="off" />
+            </label>
+            <label className="block sm:col-span-2"><span className="form-label">Urdu name</span>
+              <input dir="rtl" lang="ur" className="form-input" value={f.full_name_ur} onChange={(e) => setF({ full_name_ur: e.target.value })} autoComplete="off" />
             </label>
             <label className="block"><span className="form-label">Phone</span>
               <input className="form-input" type="tel" inputMode="tel" placeholder="03xx xxxxxxx" value={f.phone} onChange={(e) => setF({ phone: e.target.value })} />

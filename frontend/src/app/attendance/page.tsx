@@ -1,6 +1,6 @@
 "use client";
 
-import { LangToggle, URDU_MONTHS, useLangDocument, useT } from "@/lib/i18n";
+import { displayName, LangToggle, URDU_MONTHS, useLangDocument, useT } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Check, ChevronRight, ExternalLink, History, Loader2, LogOut, MapPin, Search, Trash2, UserPlus, Users } from "lucide-react";
@@ -111,7 +111,7 @@ export default function AttendancePage() {
           .select(`
             id, session_date, category, location, notes, circle_id, uc_id, topic_id, created_at,
             syllabus_topics (id, title, topic_number, reference),
-            attendance ( status, participant_id, participants (id, full_name, type) )
+            attendance ( status, participant_id, participants (id, full_name, full_name_ur, type) )
           `)
           .eq('uc_id', selectedUC)
           .eq('category', 'ijtima_arkan')
@@ -140,7 +140,7 @@ export default function AttendancePage() {
           .select(`
             id, session_date, category, location, notes, circle_id, uc_id, topic_id, created_at,
             syllabus_topics (id, title, topic_number, reference),
-            attendance ( status, participant_id, participants (id, full_name, type) )
+            attendance ( status, participant_id, participants (id, full_name, full_name_ur, type) )
           `)
           .eq('circle_id', selectedCircle)
           .neq('category', 'ijtima_arkan')
@@ -155,7 +155,7 @@ export default function AttendancePage() {
   const currentCircles = circles.filter(c => c.uc_id === selectedUC);
   const activeCircle = circles.find(c => c.id === selectedCircle);
   const filteredParticipants = participants.filter(p => {
-    const matchesSearch = p.full_name.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = p.full_name.toLowerCase().includes(search.toLowerCase()) || (p.full_name_ur ?? "").includes(search.trim());
     if (category === 'ijtima_arkan') {
       return matchesSearch && p.type === 'haazir_arkan';
     }
@@ -221,7 +221,7 @@ export default function AttendancePage() {
         .select(`
           id, session_date, category, location, notes, circle_id, uc_id, topic_id, created_at,
           syllabus_topics (id, title, topic_number, reference),
-          attendance ( status, participant_id, participants (id, full_name, type) )
+          attendance ( status, participant_id, participants (id, full_name, full_name_ur, type) )
         `)
         .eq('uc_id', selectedUC)
         .eq('category', 'ijtima_arkan')
@@ -234,7 +234,7 @@ export default function AttendancePage() {
         .select(`
           id, session_date, category, location, notes, circle_id, uc_id, topic_id, created_at,
           syllabus_topics (id, title, topic_number, reference),
-          attendance ( status, participant_id, participants (id, full_name, type) )
+          attendance ( status, participant_id, participants (id, full_name, full_name_ur, type) )
         `)
         .eq('circle_id', selectedCircle)
         .neq('category', 'ijtima_arkan')
@@ -595,7 +595,7 @@ export default function AttendancePage() {
                         return isIjtima ? (
                           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                             <div className="min-w-0">
-                              <p className="text-[16px] font-medium truncate"><BiText text={p.full_name} /></p>
+                              <p className="text-[16px] font-medium truncate"><BiText text={displayName(p, lang)} /></p>
                               <p className="text-[12px] text-label-2">{t("Arkan")}</p>
                             </div>
                             <Segmented label={`Status for ${p.full_name}`} value={p.status} onChange={(v) => toggleAttendance(p.id, v)} options={statusOptions} />
@@ -607,7 +607,7 @@ export default function AttendancePage() {
                                 {present && <Check className="h-4 w-4" strokeWidth={3} />}
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className="block text-[16px] font-medium truncate"><BiText text={p.full_name} /></span>
+                                <span className="block text-[16px] font-medium truncate"><BiText text={displayName(p, lang)} /></span>
                                 <span className="block text-[12px] text-label-2">{p.type === "haazir_arkan" ? t("Arkan") : t("Public")}</span>
                               </span>
                               {present && <span className="text-[13px] font-semibold text-success">{t("Present")}</span>}
@@ -745,7 +745,7 @@ export default function AttendancePage() {
             <ul className="card-inset overflow-hidden list-inset">
               {[...(viewingSession.attendance || [])].sort((a: any, b: any) => (a.participants?.full_name ?? "").localeCompare(b.participants?.full_name ?? "")).map((a: any) => (
                 <li key={a.participant_id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-surface">
-                  <span className="text-[15px] truncate"><BiText text={a.participants?.full_name ?? "Removed member"} /></span>
+                  <span className="text-[15px] truncate"><BiText text={displayName(a.participants, lang) || "Removed member"} /></span>
                   <button type="button" onClick={() => togglePastAttendance(viewingSession.id, a.participant_id, a.status)} className={`badge ${statusBadge(a.status)} !text-[13px] !px-3 !py-1.5 min-w-[78px] justify-center capitalize`}>{t(a.status)}</button>
                 </li>
               ))}
@@ -804,7 +804,7 @@ export default function AttendancePage() {
               <ul className="card-inset overflow-hidden list-inset">
                 {editPeople.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-surface">
-                    <span className="text-[15px] min-w-0 truncate"><BiText text={p.full_name} /></span>
+                    <span className="text-[15px] min-w-0 truncate"><BiText text={displayName(p, lang)} /></span>
                     <Segmented
                       label={`Status for ${p.full_name}`}
                       value={editingAttendance[p.id] ?? "absent"}
