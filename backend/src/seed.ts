@@ -72,7 +72,7 @@ async function seed() {
 
               // 2. Insert Participants
               if (circle.participants && circle.participants.length > 0) {
-                const participantRecords = circle.participants.map(name => ({
+                const participantRecords = circle.participants.map((name: string) => ({
                   full_name: name,
                   type: 'haazir_arkan', // Defaulting to Arkan based on data description
                   circle_id: circleData.id,
